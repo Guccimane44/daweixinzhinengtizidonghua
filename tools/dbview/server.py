@@ -53,7 +53,7 @@ def build_payload():
 
     # event 时间线（按 item 分组）
     payload["events"] = query(
-        """SELECT e.item_id, e.from_state, e.to_state, e.actor, e.at, e.summary
+        """SELECT e.item_id, e.from_state, e.to_state, e.version, e.actor, e.at, e.summary
            FROM event e ORDER BY e.at, e.id"""
     )
 

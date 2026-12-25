@@ -120,9 +120,11 @@ event 流程事件（贯穿所有 item）
 | 1 | id | INTEGER | PRIMARY KEY AUTOINCREMENT | 内部主键 |
 | 2 | item_id | TEXT | FK → item.item_id | 关联商品项 |
 | 3 | ledger_ref_code | TEXT | | 台账唯一编码（对应台账新增列） |
-| 4 | status | TEXT | | 待更新/已更新/失败 |
+| 4 | status | TEXT | | 待更新/已更新/失败/已冲销 |
 | 5 | updated_at | TEXT | | 更新时间 |
 | 6 | error | TEXT | | 错误说明 |
+
+> **历史保留约定**：失败与重试、冲销均**追加新行**，不 UPDATE 旧行。最新一行 = 当前状态；历史行保留失败原因，可追溯。
 
 ### 3.8 event（流程事件）
 
@@ -132,9 +134,10 @@ event 流程事件（贯穿所有 item）
 | 2 | item_id | TEXT | FK → item.item_id | 关联商品项 |
 | 3 | from_state | TEXT | | 变化前状态 |
 | 4 | to_state | TEXT | | 变化后状态 |
-| 5 | actor | TEXT | | 操作者/来源 |
-| 6 | at | TEXT | | 时间 |
-| 7 | summary | TEXT | | 变更摘要 |
+| 5 | version | INTEGER | NULL | 版本锚点（报价场景=报价版本号，区分回环；其他场景可空） |
+| 6 | actor | TEXT | | 操作者/来源 |
+| 7 | at | TEXT | | 时间 |
+| 8 | summary | TEXT | | 变更摘要 |
 
 ---
 
@@ -149,8 +152,8 @@ event 流程事件（贯穿所有 item）
 | approval | 7 |
 | delivery | 7 |
 | ledger_ref | 6 |
-| event | 7 |
-| **合计** | **64** |
+| event | 8 |
+| **合计** | **65** |
 
 ---
 
@@ -160,6 +163,8 @@ event 流程事件（贯穿所有 item）
 2. **主键分两层**：`id`（DB 自增，表内部用）+ 业务 ID（`item_id`/`request_id`，跨表关联、对外展示用）。
 3. **金额/成本/利润人工输入**：`quote_version` 的 `unit_price`/`amount` 均由 owner 填写，agent 不自动计算。
 4. **台账关联走 ledger_ref**：通过 `ledger_ref_code` 关联台账新增的唯一编码列，不直接引用台账行号。
+5. **event 带版本锚点**：回环（报价退回重报、信息状态反复确认）靠 `event.version` 区分轮次，不靠 `from_state/to_state`。
+6. **ledger_ref 只追加不改写**：失败/重试/冲销都新增行，保留完整历史。
 
 ---
 
@@ -173,11 +178,32 @@ event 流程事件（贯穿所有 item）
 
 **发现的一个坑**：SQLite 的**外键约束默认关闭**，必须在每个连接里执行 `PRAGMA foreign_keys = ON` 才生效。原型里若忘记，`request_id` 等外键就形同虚设（已实测：默认连接可插入不存在的 request_id，开启后正确拒绝）。落地时要在连接初始化处统一开启。
 
+### 5.1 边界场景 smoke test（4 场景，各暴露一处设计问题 → 已修正）
+
+| 场景 | 结果 | 暴露问题 | 修正 |
+|---|---|---|---|
+| 分批交付 | 可用 | "累计交付"需手工 SUM（无累计列） | 快照层用 `SUM(delivered_qty)`，不存冗余累计列 |
+| 报价退回重报 | **回环** | `已报价→已退回→已报价` 无法区分轮次 | `event` 加 `version` 字段锚定报价版本号 |
+| 台账失败重试 | **覆盖丢失** | `ledger_ref` UPDATE 覆盖失败历史 | 改为只追加，最新行=当前态 |
+| 客户取消 | **缺状态** | 状态机无"已取消"终态 | 新增"已取消"显式终态 + `ledger_ref` 加"已冲销" |
+
+### 5.2 边界场景 smoke test（第二批，5 场景，全部通过）
+
+| 场景 | 结果 | 说明 |
+|---|---|---|
+| 多商品一个申请 | 通过 | 1 个 `request` 挂 3 个 `item`，外键/数量/单位无冲突 |
+| 跨月分批交付 | 通过 | 同一 item 跨两个自然月分批交付，`SUM(delivered_qty)` 累计正确；台账跨月追加 2 行不覆盖 |
+| 异常金额 | 通过（但暴露校验缺口） | 负单价/零价/超大额均可入库——**金额字段无 DB 层约束**，需人工校验规则兜底（见下） |
+| 报价退回重报（回环） | 通过 | `event.version` 正确区分 v1/v2 轮次 |
+| 客户取消 | 通过 | `已取消` 终态 + `ledger_ref` 追加"已冲销"行，不删除原登记 |
+
+**新增待改进项（金额校验）**：`quote_version.unit_price`/`amount` 为 `REAL` 无 CHECK 约束，负数、零、超大金额会静默入库。结论：**不在 schema 加 CHECK**（零价可能是赠品、负价可能是冲销场景，语义需 owner 判断），改为在"报价单生成/审批"环节加**人工校验提示**（agent 对异常金额主动提示，由 owner 确认）。
+
 ---
 
 ## 6. 待确认项
 
 - [ ] **product_id**：是否在 `item` 表保留该字段（已按"预留置空"写了 `TEXT NULL`），还是彻底删除？看完整字段后由 owner 定。
 - [ ] `request_id` 的格式（建议 `RQ-YYYYMMDD-NNN`，与 item_id 对齐）。
-- [ ] 各 `status`/`decision`/`info_status` 字段的**枚举取值**（状态机已在 SYSTEM_DESIGN §5，但需落成字段枚举）。
+- [ ] 各 `status`/`decision`/`info_status` 字段的**枚举取值**（状态机已在 SYSTEM_DESIGN §5，但需落成字段枚举；`ledger_ref.status` 已含 待更新/已更新/失败/已冲销，`item.current_status` 已含 已取消 终态）。
 - [ ] `event` 表是否也记录 request 级事件（还是只记录 item 级）。

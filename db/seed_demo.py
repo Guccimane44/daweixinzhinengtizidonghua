@@ -81,13 +81,13 @@ def main():
              "已确认", "已登记"),
         )
 
-        # 3. event 历史：从"待整理"到"已登记"走完状态机
+        # 3. event 历史：从"待整理"到"已登记"走完状态机（version 用报价版本号锚定）
         for i, st in enumerate(STATES):
             from_st = STATES[i - 1] if i > 0 else None
             n_event += 1
             cur.execute(
-                "INSERT INTO event (item_id, from_state, to_state, actor, at, summary) VALUES (?,?,?,?,?,?)",
-                (item_id, from_st, st, "agent", today(), f"状态推进至 {st}"),
+                "INSERT INTO event (item_id, from_state, to_state, version, actor, at, summary) VALUES (?,?,?,?,?,?,?)",
+                (item_id, from_st, st, 1, "agent", today(), f"状态推进至 {st}"),
             )
 
         # 4. quote_version：一条已批准报价

@@ -137,7 +137,8 @@ function renderTimeline() {
   let h = "";
   if (!evs.length) { document.getElementById("timeline").innerHTML = '<div class="empty">无事件</div>'; return; }
   for (const e of evs) {
-    h += `<div class="tl-item"><strong>${e.item_id}</strong> · ${e.from_state} → ${e.to_state}<br>
+    const v = (e.version != null) ? ` · v${e.version}` : "";
+    h += `<div class="tl-item"><strong>${e.item_id}</strong> · ${e.from_state} → ${e.to_state}${v}<br>
       <span class="st">${e.at} · ${e.actor || ""} · ${e.summary || ""}</span></div>`;
   }
   document.getElementById("timeline").innerHTML = h;

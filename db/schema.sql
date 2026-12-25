@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS event (
     item_id    TEXT,
     from_state TEXT,
     to_state   TEXT,
+    version    INTEGER,
     actor      TEXT,
     at         TEXT,
     summary    TEXT,
