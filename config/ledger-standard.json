@@ -1,0 +1,66 @@
+{
+  "$schema": "https://daweixin.local/schemas/ledger-standard.v1.json",
+  "version": "1.0.0",
+  "description": "规范台账字段标准（v0.1 草案）。定义一份规范台账应有的字段结构，作为 agent 建立台账、登记业务事实的标准。此为讨论定稿，落地前可继续调整。",
+
+  "ledger_scope": {
+    "positioning": "成单/履约后的业务事实记录",
+    "entity_model": "多经营实体（注册公司，统一运营）对应单客户实体",
+    "internal_dimension": "客户内部细分到科室/收货人",
+    "state_location": "状态只在流程数据库记录，台账不重复状态",
+    "document_number_source": "单据号在流程二中由 agent 新建（与送货单/成单相关），与报价单无关"
+  },
+
+  "fields": {
+    "identifier": [
+      { "name": "唯一编码", "format": "DX-YYYYMMDD-NNN", "note": "每行一个，关联流程库的稳定引用" },
+      { "name": "单据号", "note": "流程二中 agent 新建，与送货单/成单相关，与报价单无关" }
+    ],
+    "attribution": [
+      { "name": "客户实体", "note": "台账归属的客户，如蛇口医院" },
+      { "name": "经营实体", "note": "这笔单归属的注册公司" },
+      { "name": "科室/收货人", "note": "客户内部细分" }
+    ],
+    "product": [
+      { "name": "物品名称" },
+      { "name": "规格型号" },
+      { "name": "单位" },
+      { "name": "数量" }
+    ],
+    "amount": [
+      { "name": "销售单价", "category": "收入" },
+      { "name": "销售总价", "category": "收入" },
+      { "name": "进货单价", "category": "成本" },
+      { "name": "进货总价", "category": "成本" },
+      { "name": "毛利润", "category": "利润", "note": "已扣平台费+税" },
+      { "name": "基础净利润", "category": "利润", "note": "再扣人工+佣金" }
+    ],
+    "time": [
+      { "name": "下单时间", "note": "用于归集月份" }
+    ],
+    "cost_breakdown": [
+      { "name": "平台管理费", "category": "费用" },
+      { "name": "企业所得税", "category": "费用" },
+      { "name": "人工运营成本", "category": "费用" },
+      { "name": "佣金", "category": "费用" }
+    ]
+  },
+
+  "profit_rule": {
+    "revenue": "销售总价",
+    "gross_profit": "毛利润 = 销售总价 − 进货总价 − 平台费 − 税",
+    "net_profit": "基础净利润 = 毛利润 − 人工运营成本 − 佣金",
+    "note": "统一细分费用列为平台管理费/企业所得税/人工运营成本/佣金四项，取代蛇口旧台账中混乱的列名"
+  },
+
+  "input_files": {
+    "quote": {
+      "role": "流程一的输出，与台账无关",
+      "note": "报价单模板当前缺：单号、税率、整单合计、制单人、审核人"
+    },
+    "delivery": {
+      "role": "流程二的输入（送货单），台账登记发生在流程二",
+      "note": "待确认模板字段"
+    }
+  }
+}

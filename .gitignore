@@ -1,0 +1,6 @@
+# macOS
+.DS_Store
+
+# 临时/草稿
+*.tmp
+*.log
