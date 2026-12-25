@@ -62,14 +62,15 @@ CREATE TABLE IF NOT EXISTS quote_version (
 
 -- 5. approval（审批记录）
 CREATE TABLE IF NOT EXISTS approval (
-    id       INTEGER PRIMARY KEY AUTOINCREMENT,
-    quote_id TEXT,
-    version  INTEGER,
-    decision TEXT,
-    comment  TEXT,
-    operator TEXT,
-    at       TEXT,
-    FOREIGN KEY (quote_id) REFERENCES quote_version(quote_id)
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    quote_version_id INTEGER,
+    quote_id       TEXT,
+    version        INTEGER,
+    decision       TEXT,
+    comment        TEXT,
+    operator       TEXT,
+    at             TEXT,
+    FOREIGN KEY (quote_version_id) REFERENCES quote_version(id)
 );
 
 -- 6. delivery（送货记录）

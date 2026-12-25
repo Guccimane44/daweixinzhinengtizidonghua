@@ -5,8 +5,12 @@ import json
 import os
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
+from ledger_reader import read_ledger_summary
+
 DB_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "db", "flow.db")
 DB_PATH = os.path.abspath(DB_PATH)
+LEDGER_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "规范台账模板_客户名.xlsx")
+LEDGER_PATH = os.path.abspath(LEDGER_PATH)
 
 TABLES = ["request", "item", "sourcing", "quote_version", "approval",
           "delivery", "ledger_ref", "event"]
@@ -61,6 +65,13 @@ def build_payload():
         except Exception:
             tables[t] = []
     payload["tables"] = tables
+
+    # 台账数据（各实体 sheet 的成单记录）
+    try:
+        payload["ledger"] = read_ledger_summary(LEDGER_PATH)
+        payload["ledger_path"] = LEDGER_PATH
+    except Exception as e:
+        payload["ledger"] = {"_error": str(e)}
 
     return payload
 

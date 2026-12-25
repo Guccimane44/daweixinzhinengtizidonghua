@@ -80,6 +80,15 @@
       <table id="tableview"></table>
     </div>
   </div>
+
+  <div class="section">
+    <h2>台账（规范台账模板_客户名.xlsx）</h2>
+    <div class="cards" id="ledgerCards" style="margin-bottom:12px;"></div>
+    <div class="tabbar" id="ledgerTabbar"></div>
+    <div style="max-height:400px; overflow:auto;">
+      <table id="ledgerView"></table>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -94,6 +103,7 @@ async function load() {
   renderTimeline();
   renderTabs();
   renderTable(currentTable || Object.keys(DATA.tables)[0]);
+  renderLedger();
 }
 
 function renderCards() {
@@ -149,6 +159,36 @@ function renderTable(n) {
   let h = `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
   for (const r of rows) h += `<tr>${cols.map(c => `<td>${r[c] == null ? "—" : r[c]}</td>`).join("")}</tr>`;
   document.getElementById("tableview").innerHTML = h;
+}
+
+// ===== 台账区块 =====
+let currentLedger = null;
+function renderLedger() {
+  const led = DATA.ledger;
+  if (!led || led._error) {
+    document.getElementById("ledgerCards").innerHTML = `<div class="empty">台账读取失败：${led && led._error}</div>`;
+    return;
+  }
+  const names = Object.keys(led);
+  document.getElementById("ledgerCards").innerHTML = names.map(n => {
+    const s = led[n];
+    return `<div class="card"><div class="t">${n}</div><div class="v">${s.count}</div><div class="t" style="margin-top:4px;">¥${(s.total_amount||0).toLocaleString()}</div></div>`;
+  }).join("");
+
+  if (!currentLedger || !led[currentLedger]) currentLedger = names[0];
+  document.getElementById("ledgerTabbar").innerHTML = names.map(n =>
+    `<button class="${n === currentLedger ? "active" : ""}" onclick="pickLedger('${n}')">${n}</button>`).join("");
+  renderLedgerTable(currentLedger);
+}
+function pickLedger(n) { currentLedger = n; renderLedger(); }
+
+function renderLedgerTable(n) {
+  const rows = DATA.ledger[n].rows || [];
+  if (!rows.length) { document.getElementById("ledgerView").innerHTML = '<tr><td class="empty">该实体暂无成单记录</td></tr>'; return; }
+  const cols = Object.keys(rows[0]);
+  let h = `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
+  for (const r of rows) h += `<tr>${cols.map(c => `<td>${r[c] === "" || r[c] == null ? "—" : r[c]}</td>`).join("")}</tr>`;
+  document.getElementById("ledgerView").innerHTML = h;
 }
 
 load();

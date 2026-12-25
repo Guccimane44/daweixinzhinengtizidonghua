@@ -97,11 +97,12 @@ def main():
             "INSERT INTO quote_version (quote_id, version, item_id, qty, unit_price, amount, valid_until, status, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
             (quote_id, 1, item_id, qty, price, qty * price, "5天", "已批准", today()),
         )
+        quote_version_id = cur.lastrowid
 
-        # 5. approval：一条批准记录
+        # 5. approval：一条批准记录（外键引用 quote_version 主键 id）
         cur.execute(
-            "INSERT INTO approval (quote_id, version, decision, comment, operator, at) VALUES (?,?,?,?,?,?)",
-            (quote_id, 1, "批准", "确认", "owner", today()),
+            "INSERT INTO approval (quote_version_id, quote_id, version, decision, comment, operator, at) VALUES (?,?,?,?,?,?,?)",
+            (quote_version_id, quote_id, 1, "批准", "确认", "owner", today()),
         )
 
         # 6. delivery：一条送货记录
