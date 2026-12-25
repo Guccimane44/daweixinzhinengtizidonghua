@@ -11,6 +11,36 @@
     "document_number_source": "单据号在流程二中由 agent 新建（与送货单/成单相关），与报价单无关"
   },
 
+  "physical_structure": {
+    "scheme": "方案 B：沿用每客户一簿、每实体一 sheet，字段规范化",
+    "workbook_level": "一份客户 = 一个工作簿",
+    "directory_sheet": "工作簿开头一个「目录」sheet，记客户实体（簿级元数据）+ 各实体 sheet 索引",
+    "entity_sheet": "每个经营实体一个 sheet（一实体一 sheet）",
+    "entity_column_rule": "每个实体 sheet 内都放「经营实体」列（与 sheet 名一致，数据自描述，agent 读列不依赖 sheet 名）",
+    "customer_column_rule": "客户实体只放目录 sheet，不占实体 sheet 的列",
+    "entity_sheet_columns": [
+      "唯一编码",
+      "单据号",
+      "经营实体",
+      "科室/收货人",
+      "物品名称",
+      "规格型号",
+      "单位",
+      "数量",
+      "销售单价",
+      "销售总价",
+      "进货单价",
+      "进货总价",
+      "平台管理费",
+      "企业所得税",
+      "人工运营成本",
+      "佣金",
+      "毛利润",
+      "基础净利润",
+      "下单时间"
+    ]
+  },
+
   "fields": {
     "identifier": [
       { "name": "唯一编码", "format": "DX-YYYYMMDD-NNN", "note": "每行一个，关联流程库的稳定引用" },
