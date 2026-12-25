@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流程数据库看板</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --border: #e2e5ea;
+    --primary: #1f4e79;
+    --accent: #4472c4;
+    --muted: #6b7280;
+    --red: #c0392b;
+    --green: #1e8449;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: #1f2937; }
+  header { background: var(--primary); color: #fff; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 18px; }
+  header .meta { font-size: 12px; opacity: .85; }
+  button { background: var(--accent); color: #fff; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  button:hover { opacity: .9; }
+  .wrap { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; }
+  .card .t { font-size: 12px; color: var(--muted); }
+  .card .v { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .section { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+  .section h2 { margin: 0 0 12px; font-size: 15px; color: var(--primary); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 9px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: #f0f3f7; color: #374151; font-weight: 600; position: sticky; top: 0; }
+  tr:hover td { background: #fafbfc; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .badge.wait { background: #fef3c7; color: #92400e; }
+  .badge.done { background: #d1fae5; color: #065f46; }
+  .badge.mid { background: #dbeafe; color: #1e40af; }
+  .tabbar { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabbar button { background: #eef1f5; color: #374151; }
+  .tabbar button.active { background: var(--accent); color: #fff; }
+  .timeline { border-left: 2px solid var(--accent); margin-left: 8px; padding-left: 16px; }
+  .tl-item { margin-bottom: 10px; position: relative; }
+  .tl-item::before { content: ""; position: absolute; left: -21px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .tl-item .st { font-size: 11px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 13px; }
+  code { background: #f0f3f7; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .searchbar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .searchbar input { flex: 1; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>流程数据库看板 · daweixinzhinengtizidonghua</h1>
+  <div class="meta"><span id="updated">加载中…</span>　<button onclick="load()">刷新</button></div>
+</header>
+<div class="wrap">
+  <div class="cards" id="cards"></div>
+
+  <div class="section">
+    <h2>商品项（item）</h2>
+    <div class="searchbar"><input id="q" placeholder="搜索 item_id / 名称 / 客户…" oninput="renderItems()"></div>
+    <div style="max-height:360px; overflow:auto;">
+      <table id="items"></table>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>状态流转时间线（event）</h2>
+    <div style="max-height:320px; overflow:auto;">
+      <div class="timeline" id="timeline"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>表内容</h2>
+    <div class="tabbar" id="tabbar"></div>
+    <div style="max-height:360px; overflow:auto;">
+      <table id="tableview"></table>
+    </div>
+  </div>
+</div>
+
+<script>
+let DATA = null;
+
+async function load() {
+  const r = await fetch("/api/data");
+  DATA = await r.json();
+  document.getElementById("updated").textContent = "更新于 " + new Date().toLocaleTimeString();
+  renderCards();
+  renderItems();
+  renderTimeline();
+  renderTabs();
+  renderTable(currentTable || Object.keys(DATA.tables)[0]);
+}
+
+function renderCards() {
+  const counts = DATA.counts;
+  const order = ["request","item","quote_version","approval","delivery","ledger_ref","sourcing","event"];
+  const html = order.map(t => `<div class="card"><div class="t">${t}</div><div class="v">${counts[t] ?? 0}</div></div>`).join("");
+  document.getElementById("cards").innerHTML = html;
+}
+
+function badge(s) {
+  let cls = "mid";
+  if (/待|申请|进行/.test(s || "")) cls = "wait";
+  if (/已|完成|登记/.test(s || "")) cls = "done";
+  return `<span class="badge ${cls}">${s || "—"}</span>`;
+}
+
+function renderItems() {
+  const q = (document.getElementById("q").value || "").trim().toLowerCase();
+  let items = DATA.items;
+  if (q) items = items.filter(it => JSON.stringify(it).toLowerCase().includes(q));
+  let h = `<tr><th>item_id</th><th>名称</th><th>规格</th><th>数量</th><th>单位</th><th>客户</th><th>当前状态</th></tr>`;
+  if (!items.length) h += `<tr><td colspan="7" class="empty">无数据</td></tr>`;
+  for (const it of items) {
+    h += `<tr><td><code>${it.item_id}</code></td><td>${it.std_name || "—"}</td><td>${it.spec || "—"}</td><td>${it.qty}</td><td>${it.unit || ""}</td><td>${it.customer || "—"}</td><td>${badge(it.current_status)}</td></tr>`;
+  }
+  document.getElementById("items").innerHTML = h;
+}
+
+function renderTimeline() {
+  const evs = DATA.events;
+  let h = "";
+  if (!evs.length) { document.getElementById("timeline").innerHTML = '<div class="empty">无事件</div>'; return; }
+  for (const e of evs) {
+    h += `<div class="tl-item"><strong>${e.item_id}</strong> · ${e.from_state} → ${e.to_state}<br>
+      <span class="st">${e.at} · ${e.actor || ""} · ${e.summary || ""}</span></div>`;
+  }
+  document.getElementById("timeline").innerHTML = h;
+}
+
+let currentTable = null;
+function renderTabs() {
+  const names = Object.keys(DATA.tables);
+  document.getElementById("tabbar").innerHTML = names.map(n =>
+    `<button class="${n === currentTable ? "active" : ""}" onclick="pickTable('${n}')">${n}</button>`).join("");
+}
+
+function pickTable(n) { currentTable = n; renderTabs(); renderTable(n); }
+
+function renderTable(n) {
+  const rows = DATA.tables[n] || [];
+  if (!rows.length) { document.getElementById("tableview").innerHTML = '<tr><td class="empty">空表</td></tr>'; return; }
+  const cols = Object.keys(rows[0]);
+  let h = `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
+  for (const r of rows) h += `<tr>${cols.map(c => `<td>${r[c] == null ? "—" : r[c]}</td>`).join("")}</tr>`;
+  document.getElementById("tableview").innerHTML = h;
+}
+
+load();
+</script>
+</body>
+</html>
