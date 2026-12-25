@@ -47,3 +47,5 @@ daweixinzhinengtizidonghua/
 
 - **阶段 A（规则与资料确认）进行中**：聚焦「读台账」能力——搞清台账字段结构、经营实体归属、数据质量异常，为流程二（台账登记）和后续能力打地基。
 - 蛇口医院台账作为 training set，用于验证"读台账"的准确率与覆盖率。
+- **流程数据库原型（SQLite）已落地**：8 表 schema + 样例灌数（`db/seed_demo.py`）+ 两批边界场景 smoke test（`db/smoke_edge2.py`），详见 `docs/流程数据库schema设计.md`。
+- **可视化看板（v0.2.0）**：`tools/dbview/` 提供浏览器看板，含概览指标、商品项流程追踪与详情链路、数据一致性校验、交付进度、台账登记、状态流转时间线。启动：`python3 tools/dbview/server.py`。

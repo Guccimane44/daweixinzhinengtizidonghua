@@ -89,10 +89,12 @@ def read_ledger(path):
                     pass
             cells[(row, col)] = val
 
-        # 表头 = 第 3 行
-        headers = []
-        for col in range(19):
-            headers.append(cells.get((3, col), ""))
+        # 表头 = 第 3 行（动态识别列数：第 3 行所有非空单元格）
+        header_cells = [col for (r, col) in cells.keys() if r == 3 and cells.get((r, col), "") != ""]
+        if not header_cells:
+            continue
+        ncol = max(header_cells) + 1
+        headers = [cells.get((3, col), "") for col in range(ncol)]
 
         # 跳过非实体 sheet（如"目录"）：首列表头不是"唯一编码"的 sheet 不是成单数据表
         if headers and headers[0] != "唯一编码":
@@ -104,12 +106,12 @@ def read_ledger(path):
         while True:
             uid = cells.get((row, 0), "")
             # 停止条件：没有这一行（全空）
-            if not any((row, c) in cells for c in range(19)):
+            if not any((row, c) in cells for c in range(ncol)):
                 break
             if uid == "":
                 break
             rec = {}
-            for col in range(19):
+            for col in range(ncol):
                 rec[headers[col]] = cells.get((row, col), "")
             rows.append(rec)
             row += 1
@@ -120,19 +122,17 @@ def read_ledger(path):
 
 
 def read_ledger_summary(path):
-    """读取台账，返回 {实体: {行数, 销售总价合计, 基础净利润合计, 明细}}。"""
+    """读取台账，返回 {实体: {行数, 销售总价合计, 明细}}。"""
     data = read_ledger(path)
     summary = {}
     for sheet, rows in data.items():
         if not rows:
-            summary[sheet] = {"count": 0, "total_amount": 0, "total_net": 0, "rows": []}
+            summary[sheet] = {"count": 0, "total_amount": 0, "rows": []}
             continue
         total_amount = sum(float(r.get("销售总价") or 0) for r in rows)
-        total_net = sum(float(r.get("基础净利润") or 0) for r in rows)
         summary[sheet] = {
             "count": len(rows),
             "total_amount": total_amount,
-            "total_net": total_net,
             "rows": rows,
         }
     return summary
