@@ -4,3 +4,8 @@
 # 临时/草稿
 *.tmp
 *.log
+
+# 本地原型数据库（可由 schema.sql + seed_demo.py 重建，不入库）
+db/*.db
+db/*.sqlite
+db/*.sqlite3

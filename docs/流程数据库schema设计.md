@@ -163,7 +163,19 @@ event 流程事件（贯穿所有 item）
 
 ---
 
-## 5. 待确认项
+## 5. 原型实践检验记录（SQLite）
+
+已完成本地 SQLite 原型（`db/flow.db`）建表 + 灌入蛇口样例数据跑通流程：
+
+- 8 表全部建表成功，灌入 1 个 request、9 个 item、各 9 条 quote/approval/delivery/ledger_ref、90 条 event。
+- 状态双写校验通过：`item.current_status` 与 `event` 最新状态一致（均为"已登记"）。
+- 完整流程链（申请→item→报价→审批→送货→台账登记）能走通。
+
+**发现的一个坑**：SQLite 的**外键约束默认关闭**，必须在每个连接里执行 `PRAGMA foreign_keys = ON` 才生效。原型里若忘记，`request_id` 等外键就形同虚设（已实测：默认连接可插入不存在的 request_id，开启后正确拒绝）。落地时要在连接初始化处统一开启。
+
+---
+
+## 6. 待确认项
 
 - [ ] **product_id**：是否在 `item` 表保留该字段（已按"预留置空"写了 `TEXT NULL`），还是彻底删除？看完整字段后由 owner 定。
 - [ ] `request_id` 的格式（建议 `RQ-YYYYMMDD-NNN`，与 item_id 对齐）。
