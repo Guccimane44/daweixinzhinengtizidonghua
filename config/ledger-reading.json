@@ -1,0 +1,106 @@
+{
+  "$schema": "https://daweixin.local/schemas/ledger-reading.v1.json",
+  "version": "1.0.0",
+  "description": "读台账 pipeline 的可执行配置：字段 schema、经营实体归属规则、数据质量异常规则。这是 agent 读台账时的唯一事实源配置。",
+
+  "ledger": {
+    "granularity": "客户实体 = 一份工作簿",
+    "internal_structure": "按经营实体分 sheet，归属靠 sheet 名 + 标题行 '--XXX采购'",
+    "entity_count_per_ledger": "多经营实体 对应 单客户实体",
+    "role": "事实真相，只读 + 登记，不重构不替换不合并"
+  },
+
+  "fields": {
+    "standard_record": [
+      "经营实体",
+      "物品名称",
+      "规格型号",
+      "数量",
+      "单位",
+      "销售单价",
+      "销售总价",
+      "进货单价",
+      "进货总价",
+      "毛利润",
+      "基础净利润",
+      "下单时间",
+      "月份",
+      "所属sheet",
+      "数据质量标记"
+    ],
+    "revenue": {
+      "field": "销售总价",
+      "note": "销售总价 ≈ 回款，不单独区分回款维度"
+    },
+    "profit": {
+      "gross_profit_field": "毛利润",
+      "net_profit_field": "基础净利润",
+      "rule": "直接取台账已算好的列，不重算"
+    },
+    "dimensions": ["公司", "月份", "客户"],
+    "customer_meaning": "客户 = 台账本身（蛇口医院 = 1 个客户）",
+    "month_rule": "取下单时间文本前 7 位（YYYY.MM）；空值回退标题月份，仍空则标记'待定'"
+  },
+
+  "amount_column_matching": {
+    "trap": "有无「医院物料编码」列会导致金额列整体右移一列",
+    "rule": "按列标题名动态匹配，严禁硬编码列号",
+    "layout_count": 4,
+    "procedure": "先识别本 sheet 是否有'医院物料编码'列，再定位金额列"
+  },
+
+  "entities": {
+    "nature": "都是注册公司，统一运营",
+    "rule": "归属已在台账里清楚（sheet 名 + 标题行），不需要额外映射字典",
+    "internal_transaction": "存在往来，但不影响业务与财报",
+    "list": [
+      { "canonical": "大为鑫", "aliases": ["大为鑫", "深圳市大为鑫科技有限公司"], "primary": true },
+      { "canonical": "振华宇商贸", "aliases": ["振华宇商贸"] },
+      { "canonical": "振英科技", "aliases": ["振英", "振英科技"] },
+      { "canonical": "电和科技", "aliases": ["电和科技"] },
+      { "canonical": "新中图科技", "aliases": ["新中图科技"] },
+      { "canonical": "智慧华建", "aliases": ["智慧华建", "智慧华建发展"] },
+      { "canonical": "万大实业", "aliases": ["万大实业"] },
+      { "canonical": "君义科技", "aliases": ["君义", "君义科技"] }
+    ],
+    "special_tables": [
+      { "name": "电商平台", "note": "销售渠道，非注册公司，单列不并入任何公司" },
+      { "name": "13个点增值税票", "note": "开票方式，非注册公司，单列不并入任何公司" }
+    ]
+  },
+
+  "data_quality_rules": [
+    { "tag": "正常", "rule": "字段完整" },
+    { "tag": "下单时间空白", "rule": "下单时间为空，无法归月" },
+    { "tag": "有金额无名称", "rule": "名称散落在规格/备注列" },
+    { "tag": "疑似重复", "rule": "跨 sheet 金额相同且序号相同" },
+    { "tag": "标题残留", "rule": "sheet 标题行与 sheet 名不一致" },
+    { "tag": "日期越界", "rule": "日期格式错误，如 20206.12.20" }
+  ],
+
+  "validation": {
+    "data": "蛇口医院台账（training set）",
+    "goal": "pipeline 端到端表现",
+    "metrics": ["字段准确率", "覆盖率"],
+    "priority": "补全空白下单时间（蛇口样例 566 条）",
+    "completion_hints": ["订单号规律", "邻月线索", "回款记录"]
+  },
+
+  "known_issues": [
+    {
+      "type": "疑似重复",
+      "detail": "大为鑫两个 sheet 5 笔金额完全相同，共 69,086 元",
+      "action": "需 owner 业务判断是否重复"
+    },
+    {
+      "type": "下单时间空白",
+      "detail": "蛇口样例 566 条无下单时间",
+      "action": "agent 未来替代人工补录的核心对象"
+    },
+    {
+      "type": "有金额无名称",
+      "detail": "蛇口样例 120 条名称散落在规格/备注列",
+      "action": "agent 可自动归位，需 owner 确认"
+    }
+  ]
+}
