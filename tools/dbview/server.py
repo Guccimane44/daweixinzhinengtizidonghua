@@ -376,7 +376,18 @@ def build_payload(ledger_key="template"):
 
 
 def chat_reply(text):
-    """chatbot 原型：基于 build_payload 的数据，用规则回答业务问询（纯本地，不调 LLM）。"""
+    """chatbot：委托 agent 编排层处理（意图识别 + 能力分派 + guardrail）。
+
+    阶段 1 用规则分派器；阶段 2 接 LLM 后此处改为调 LLM 意图识别。
+    """
+    import sys
+    import os
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "agent"))
+    import orchestrator
+    result = orchestrator.handle(text or "")
+    return result["reply"]
+
+    # ---- 以下为旧规则原型，已由 orchestrator 取代 ----
     data = build_payload()
     overview = data["overview"]
     items = data["items_full"]
